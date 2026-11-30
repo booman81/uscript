@@ -195,6 +195,9 @@ namespace Detox.ScriptEditor
          TabText = m_ScriptEditor.Name;
 
          RebuildScript( null, true, location );
+
+         m_FlowChart.BeforePaintNodes = RebuildNodeNumbers;
+         m_FlowChart.NodeNumberOf     = NodeNumber;
       
           p.End();
 
@@ -1197,6 +1200,31 @@ namespace Detox.ScriptEditor
       private void m_MenuPasteText_Click(object sender, EventArgs e)
       {
          PasteTextNodes( ContextCursor );
+      }
+
+      private Dictionary<Guid, int> m_NodeNumbers = new Dictionary<Guid, int>( );
+
+      /// <summary>Re-reads every node's number: its place in the graph, as used in generated code (Relay_In_423).</summary>
+      public void RebuildNodeNumbers( )
+      {
+         m_NodeNumbers.Clear( );
+         if ( null == m_ScriptEditor ) return;
+
+         EntityNode [] nodes = m_ScriptEditor.DirectEntityNodes;
+         for ( int i = 0; i < nodes.Length; i++ )
+         {
+            m_NodeNumbers[ nodes[i].Guid ] = i;
+         }
+      }
+
+      /// <summary>A node's number, or -1 when it is not in the graph.</summary>
+      public int NodeNumber( Guid guid )
+      {
+         int number;
+         if ( m_NodeNumbers.TryGetValue( guid, out number ) ) return number;
+
+         RebuildNodeNumbers( );
+         return m_NodeNumbers.TryGetValue( guid, out number ) ? number : -1;
       }
 
       /// <summary>Copies the selected nodes and the links between them as readable text (see uScriptTextGraph).</summary>

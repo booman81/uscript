@@ -255,6 +255,8 @@ Positions (`@ x,y`) are optional. Socket names can be the real name (`AfterDelay
 
 ## Go to Node #
 
+**View → Show Node Numbers** writes each node's number, faded, above it on the canvas. The Properties panel always shows the selected node's number next to its name (for example `#1032`).
+
 **View → Go to Node #...** (or press **N** on the canvas) jumps to a node by its number and selects it.
 Use the number from a Console error (for example `Relay_In_423` means node 423) or from the AI tools.
 Numbers match the generated code after the graph is saved.

@@ -219,7 +219,17 @@ namespace Detox.Editor.GUI
             // Socket segment
             GUILayout.Box(GUIContent.none, Style.ButtonLeft);
 
-            // Name segment
+            // Name segment: the node's number, as in generated code and Console errors
+            if (null != entityNode && null != scriptEditorCtrl)
+            {
+               scriptEditorCtrl.RebuildNodeNumbers();
+               int number = scriptEditorCtrl.NodeNumber(entityNode.Guid);
+               if (number >= 0)
+               {
+                  label += "   #" + number;
+               }
+            }
+
             if (uScript.IsDevelopmentBuild)
             {
                // Add the node key for development builds

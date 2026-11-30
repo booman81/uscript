@@ -144,6 +144,13 @@ namespace Detox.Editor
          }
       }
 
+      /// <summary>Show each node's number (as used in generated code and Console errors) above it on the canvas.</summary>
+      public static bool ShowNodeNumbers
+      {
+         get { return EditorPrefs.GetBool("DetoxStudios.uScript.ShowNodeNumbers", false); }
+         set { EditorPrefs.SetBool("DetoxStudios.uScript.ShowNodeNumbers", value); }
+      }
+
       /// <summary>Draw the canvas grid as dots instead of lines.</summary>
       public static bool GridDots
       {

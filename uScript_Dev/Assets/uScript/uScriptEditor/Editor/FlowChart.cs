@@ -26,6 +26,31 @@ namespace Detox.FlowChart
 
    public class FlowChartCtrl : UserControl
    {
+      /// <summary>Called once per paint before nodes are drawn (when node numbers are shown).</summary>
+      public Action BeforePaintNodes;
+
+      /// <summary>A node's number, or -1. Set by the script editor.</summary>
+      public Func<Guid, int> NodeNumberOf;
+
+      private static UnityEngine.GUIStyle s_NodeNumberStyle;
+
+      /// <summary>Small faded text for node numbers.</summary>
+      public static UnityEngine.GUIStyle NodeNumberStyle
+      {
+         get
+         {
+            if ( null == s_NodeNumberStyle )
+            {
+               s_NodeNumberStyle = new UnityEngine.GUIStyle( UnityEditor.EditorStyles.miniLabel );
+               var color = s_NodeNumberStyle.normal.textColor;
+               s_NodeNumberStyle.normal.textColor = new UnityEngine.Color( color.r, color.g, color.b, 0.55f );
+               s_NodeNumberStyle.padding = new UnityEngine.RectOffset( 2, 0, 0, 0 );
+            }
+
+            return s_NodeNumberStyle;
+         }
+      }
+
       private Hashtable m_Nodes = new Hashtable( );
       private Node m_StartLinkNode = null;
       private Point m_StartMarquee = Point.Empty;
@@ -1962,6 +1987,11 @@ namespace Detox.FlowChart
          List<Control> visibleList = new List<Control>();
          Hashtable visibleHash = new Hashtable();
 
+         if ( Preferences.ShowNodeNumbers && null != BeforePaintNodes )
+         {
+            BeforePaintNodes( );
+         }
+
          // pare down list to only visible nodes
          for (i = 0; i < Controls.Count; i++)
          {
@@ -2760,6 +2790,16 @@ namespace Detox.FlowChart
             e.Graphics.FillRectangle(StyleName, nodeRect, Name, this);
 
             FlowChartCtrl flowChart = Parent as FlowChartCtrl;
+
+            // node number above the node (View > Show Node Numbers)
+            if ( Preferences.ShowNodeNumbers && null != flowChart && null != flowChart.NodeNumberOf )
+            {
+               int number = flowChart.NodeNumberOf( Guid );
+               if ( number >= 0 )
+               {
+                  GUI.Label( new UnityEngine.Rect( nodeRect.X, nodeRect.Y - 15, 90, 15 ), "#" + number, FlowChartCtrl.NodeNumberStyle );
+               }
+            }
 
             Point position = Detox.Windows.Forms.Cursor.ScaledPosition;
             position = PointToClient( position );

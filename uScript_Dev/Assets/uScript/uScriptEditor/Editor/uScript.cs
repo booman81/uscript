@@ -3385,6 +3385,7 @@ public sealed partial class uScript : EditorWindow
       menu.AddItem(new GUIContent("Theme/Studio"), Preferences.Theme == 2, () => { Preferences.Theme = 2; uScript.RequestRepaint(); });
       menu.AddItem(uScriptGUIContent.ViewMenuItemGrid, Preferences.ShowGrid, CommandViewMenuGrid);
       menu.AddItem(new GUIContent("Grid Dots"), Preferences.GridDots, () => { Preferences.GridDots = !Preferences.GridDots; uScript.RequestRepaint(); });
+      menu.AddItem(new GUIContent("Show Node Numbers"), Preferences.ShowNodeNumbers, () => { Preferences.ShowNodeNumbers = !Preferences.ShowNodeNumbers; uScript.RequestRepaint(); });
       menu.AddItem(uScriptGUIContent.ViewMenuItemSnap, Preferences.GridSnap, CommandViewMenuSnap);
       menu.AddDisabledItem(uScriptGUIContent.ViewMenuItemSnapSelected);
       menu.AddSeparator(string.Empty);
