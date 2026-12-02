@@ -230,6 +230,16 @@ Console) and nothing changes. To go ahead, put those scripts in an Assembly Defi
 
 ---
 
+## Arrange Selected
+
+Select nodes, right-click, **Arrange Selected** (one Undo step):
+
+- The leftmost selected action/event node stays put; signals flow left to right with tops aligned.
+- A branch (a second output) starts a new row below, at the same left edge.
+- Variables, property boxes and List Boxes go in a band just under the node that uses them.
+- A Pass that only loops back goes above its row, over the node it returns to.
+- Unselected nodes and comments are not moved. Positions snap to the grid when Grid Snap is on.
+
 ## Nodes as text (for AI)
 
 Right-click the canvas:

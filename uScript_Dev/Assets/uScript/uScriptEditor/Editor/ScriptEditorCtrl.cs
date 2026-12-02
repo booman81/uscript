@@ -2817,6 +2817,19 @@ namespace Detox.ScriptEditor
             }
          }
 
+         // lay out the selected nodes in rows
+         if ( m_FlowChart.SelectedNodes.Length > 1 )
+         {
+            m_ContextMenuStrip.Items.Add( new ToolStripSeparator( ) );
+
+            ToolStripMenuItem arrangeMenu = new ToolStripMenuItem( );
+            arrangeMenu.Name = "m_Arrange";
+            arrangeMenu.Size = new Detox.Drawing.Size(152, 22);
+            arrangeMenu.Text = "Arrange Selected";
+            arrangeMenu.Click += new System.EventHandler(m_MenuArrange_Click);
+            m_ContextMenuStrip.Items.Add( arrangeMenu );
+         }
+
          // nodes as readable text, for AI assistants
          {
             bool canCopyText  = m_FlowChart.SelectedNodes.Length > 0;
