@@ -273,12 +273,14 @@ namespace Detox.ScriptEditor
                   continue;
                }
 
-               // a value line under a node: Name = "value"
-               if (words.Count >= 3 && words[1] == "=" && (raw.StartsWith(" ") || raw.StartsWith("\t")) && current != null)
+               // a value line under a node: Name = "value" (a name of several words may be written without quotes)
+               int equals = words.IndexOf("=");
+               if (equals >= 1 && equals + 1 < words.Count && (raw.StartsWith(" ") || raw.StartsWith("\t")) && current != null && !IsKind(kind))
                {
-                  if (!SetValue(ref current.Node, words[0], words[2]))
+                  string valueName = string.Join(" ", words.GetRange(0, equals).ToArray());
+                  if (!SetValue(ref current.Node, valueName, words[equals + 1]))
                   {
-                     warnings.Add("Line " + (n + 1) + ": this node has no value called \"" + words[0] + "\".");
+                     warnings.Add("Line " + (n + 1) + ": this node has no value called \"" + valueName + "\".");
                   }
 
                   continue;
@@ -559,6 +561,13 @@ namespace Detox.ScriptEditor
          }
 
          return false;
+      }
+
+      private static readonly string[] Kinds = { "node", "var", "listbox", "property", "method", "event", "external", "owner", "comment", "link" };
+
+      private static bool IsKind(string word)
+      {
+         return Array.IndexOf(Kinds, word) >= 0;
       }
 
       private static bool CreateLink(string line, Dictionary<string, Item> items, out LinkNode link, out string problem)

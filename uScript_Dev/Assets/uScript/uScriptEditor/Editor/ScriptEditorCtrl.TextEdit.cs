@@ -242,11 +242,16 @@ namespace Detox.ScriptEditor
                }
                else // set
                {
-                  if (words.Count < 5 || words[3] != "=")
+                  int equals = words.IndexOf("=");
+                  if (equals < 3 || equals + 1 >= words.Count)
                   {
                      result.Problems.Add(label + "write it as: set #144 Name = \"value\"");
                      continue;
                   }
+
+                  // a name of several words may be written without quotes: set #12 Signal Name = "Go"
+                  string valueName = string.Join(" ", words.GetRange(2, equals - 2).ToArray());
+                  words = new List<string> { words[0], words[1], valueName, "=", words[equals + 1] };
 
                   if (!uScriptTextGraph.SetValue(ref node, words[2], words[4]))
                   {
