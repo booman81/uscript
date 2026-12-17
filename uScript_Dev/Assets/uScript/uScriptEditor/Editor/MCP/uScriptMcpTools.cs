@@ -183,19 +183,6 @@ namespace uScriptMcp
                .Select(x => new { id = view.Id(x.Guid), name = x.Name.Default, description = x.Description.Default })
                .ToList();
 
-            // numbers of the new nodes in the saved file (what uscript_read_graph will show)
-            object newNumbers = null;
-            if (saved)
-            {
-               GraphView after = uScriptMcpGraphFiles.Load(path, out error);
-               if (after != null)
-               {
-                  var numbers = new Dictionary<string, int>();
-                  foreach (KeyValuePair<string, Guid> pair in result.NewGuids) numbers[pair.Key] = after.Id(pair.Value);
-                  newNumbers = numbers;
-               }
-            }
-
             var data = new
             {
                graph = new
@@ -1046,6 +1033,19 @@ namespace uScriptMcp
             {
                saved = editor.SaveOpenGraphForTools();
                if (!saved) result.Problems.Add("The edit was made but saving failed: see the Unity console. The graph is left open with the changes.");
+            }
+
+            // numbers of the new nodes in the saved file (what uscript_read_graph will show)
+            object newNumbers = null;
+            if (saved)
+            {
+               GraphView after = uScriptMcpGraphFiles.Load(path, out error);
+               if (after != null)
+               {
+                  var numbers = new Dictionary<string, int>();
+                  foreach (KeyValuePair<string, Guid> pair in result.NewGuids) numbers[pair.Key] = after.Id(pair.Value);
+                  newNumbers = numbers;
+               }
             }
 
             var data = new
