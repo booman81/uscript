@@ -32,8 +32,11 @@ namespace Detox.ScriptEditor
          /// <summary>Lines that could not be done, with the reason.</summary>
          public readonly List<string> Problems = new List<string>();
 
-         /// <summary>The graph number of every node made from the text, by its id in the text.</summary>
+         /// <summary>The graph number of every node made from the text, by its id in the text (window order).</summary>
          public readonly Dictionary<string, int> NewNumbers = new Dictionary<string, int>();
+
+         /// <summary>The Guid of every node made from the text, by its id in the text.</summary>
+         public readonly Dictionary<string, Guid> NewGuids = new Dictionary<string, Guid>();
 
          public bool Changed;
          public bool NumbersShifted;
@@ -47,6 +50,15 @@ namespace Detox.ScriptEditor
       /// </summary>
       public TextEditResult ApplyTextEdit(string text, ScriptEditor types, Point atPoint)
       {
+         return ApplyTextEdit(text, types, atPoint, null);
+      }
+
+      /// <summary>
+      /// numbering: the node Guids in the order that gives #numbers (the saved file's order, as uscript_read_graph
+      /// and the generated code number them). Null: the window's own order.
+      /// </summary>
+      public TextEditResult ApplyTextEdit(string text, ScriptEditor types, Point atPoint, Guid[] numbering)
+      {
          var result = new TextEditResult();
          if (string.IsNullOrEmpty(text))
          {
@@ -55,6 +67,23 @@ namespace Detox.ScriptEditor
          }
 
          EntityNode[] before = m_ScriptEditor.DirectEntityNodes;
+         if (null != numbering)
+         {
+            var ordered = new List<EntityNode>();
+            foreach (Guid guid in numbering)
+            {
+               EntityNode node = m_ScriptEditor.GetNode(guid);
+               if (null == node)
+               {
+                  result.Problems.Add("The graph in the uScript window does not match its file (unsaved changes?). Nothing was changed.");
+                  return result;
+               }
+
+               ordered.Add(node);
+            }
+
+            before = ordered.ToArray();
+         }
          var batch = new Patch.Batch("Text Edit");
          int changes = 0;
 
@@ -247,6 +276,7 @@ namespace Detox.ScriptEditor
 
             foreach (KeyValuePair<string, Guid> pair in ids)
             {
+               result.NewGuids[pair.Key] = pair.Value;
                int number = NodeNumber(pair.Value);
                if (number >= 0) result.NewNumbers[pair.Key] = number;
             }

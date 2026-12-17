@@ -183,6 +183,19 @@ namespace uScriptMcp
                .Select(x => new { id = view.Id(x.Guid), name = x.Name.Default, description = x.Description.Default })
                .ToList();
 
+            // numbers of the new nodes in the saved file (what uscript_read_graph will show)
+            object newNumbers = null;
+            if (saved)
+            {
+               GraphView after = uScriptMcpGraphFiles.Load(path, out error);
+               if (after != null)
+               {
+                  var numbers = new Dictionary<string, int>();
+                  foreach (KeyValuePair<string, Guid> pair in result.NewGuids) numbers[pair.Key] = after.Id(pair.Value);
+                  newNumbers = numbers;
+               }
+            }
+
             var data = new
             {
                graph = new
@@ -1020,8 +1033,13 @@ namespace uScriptMcp
             Detox.ScriptEditor.ScriptEditorCtrl ctrl = editor.ScriptEditorCtrl;
             if (ctrl == null) return new ErrorResponse("The uScript window has no graph open.");
 
+            // #numbers are the saved file's order, as uscript_read_graph shows them
+            GraphView fileView = uScriptMcpGraphFiles.Load(path, out error);
+            if (fileView == null) return new ErrorResponse(error);
+            Guid[] numbering = fileView.Entities.Select(n => n.Guid).ToArray();
+
             ScriptEditor types = editor.RefreshNodeTypes();
-            Detox.ScriptEditor.ScriptEditorCtrl.TextEditResult result = ctrl.ApplyTextEdit(text, types, at);
+            Detox.ScriptEditor.ScriptEditorCtrl.TextEditResult result = ctrl.ApplyTextEdit(text, types, at, numbering);
 
             bool saved = false;
             if (result.Changed && save)
@@ -1037,7 +1055,7 @@ namespace uScriptMcp
                saved,
                done = result.Done,
                problems = result.Problems,
-               new_numbers = result.NewNumbers,
+               new_numbers = newNumbers,
                note = result.NumbersShifted
                   ? "Nodes were deleted, so other node numbers may have changed. Read the graph again before the next edit."
                   : (saved ? "Saved. Unity compiles the generated code next." : null)
