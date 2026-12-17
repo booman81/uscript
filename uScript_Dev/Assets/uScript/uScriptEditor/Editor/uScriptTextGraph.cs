@@ -19,6 +19,8 @@
 //    link 863.AfterDelay -> 93.In
 //
 // Numbers after the kind are ids, used only by the link lines in the same text.
+// The uscript_edit_graph MCP tool also accepts #number for nodes already in the graph
+// (link 1.Out -> #144.In) and the edit lines set, move, delete and unlink (see ScriptEditorCtrl.TextEdit.cs).
 // Positions ("@ x,y") are optional; nodes without one are laid out in rows.
 // Socket names in links can be the real name (AfterDelay) or the name shown on the node ("After Delay", in quotes).
 
@@ -226,6 +228,18 @@ namespace Detox.ScriptEditor
       /// </summary>
       public static ScriptEditor Read(string text, ScriptEditor target, List<string> warnings)
       {
+         return Read(text, target, warnings, null, null);
+      }
+
+      /// <summary>
+      /// Like Read, for editing a graph that already has nodes.
+      /// ids (optional) gets the Guid of every node made from the text, by its id in the text.
+      /// deferredLinks (optional) gets every link line that has an end written as #number (a node already in the graph);
+      /// those lines are left for the caller, which can see the graph.
+      /// </summary>
+      public static ScriptEditor Read(string text, ScriptEditor target, List<string> warnings,
+         Dictionary<string, Guid> ids, List<KeyValuePair<int, string>> deferredLinks)
+      {
          var result = new ScriptEditor("", target.EntityDescs, target.LogicNodes);
          var items = new Dictionary<string, Item>();
          var order = new List<Item>();
@@ -247,6 +261,13 @@ namespace Detox.ScriptEditor
 
                if (kind == "link")
                {
+                  if (deferredLinks != null && line.IndexOf('#') >= 0)
+                  {
+                     deferredLinks.Add(new KeyValuePair<int, string>(n + 1, line));
+                     current = null;
+                     continue;
+                  }
+
                   links.Add(new KeyValuePair<int, string>(n + 1, line));
                   current = null;
                   continue;
@@ -300,6 +321,11 @@ namespace Detox.ScriptEditor
                warnings.Add("Line " + (n + 1) + ": " + e.Message);
                current = null;
             }
+         }
+
+         if (ids != null)
+         {
+            foreach (KeyValuePair<string, Item> pair in items) ids[pair.Key] = pair.Value.Node.Guid;
          }
 
          if (order.Count == 0) return null;
@@ -511,7 +537,7 @@ namespace Detox.ScriptEditor
          return false;
       }
 
-      private static bool SetValue(ref EntityNode node, string name, string value)
+      public static bool SetValue(ref EntityNode node, string name, string value)
       {
          Parameter[] parameters = node.Parameters;
          for (int i = 0; i < parameters.Length; i++)
@@ -567,7 +593,7 @@ namespace Detox.ScriptEditor
          return true;
       }
 
-      private static bool SplitEnd(string end, out string id, out string socket)
+      public static bool SplitEnd(string end, out string id, out string socket)
       {
          end = end.Trim();
          int dot = end.IndexOf('.');
@@ -582,7 +608,7 @@ namespace Detox.ScriptEditor
       }
 
       /// <summary>The real socket name for a real or shown name. Unknown names are kept as written.</summary>
-      private static string Socket(EntityNode node, string name)
+      public static string Socket(EntityNode node, string name)
       {
          var sockets = new List<KeyValuePair<string, string>>();
 
@@ -666,7 +692,7 @@ namespace Detox.ScriptEditor
          }
       }
 
-      private static bool TakePosition(List<string> words, out Point position)
+      public static bool TakePosition(List<string> words, out Point position)
       {
          position = Point.Empty;
          int at = words.IndexOf("@");
@@ -689,7 +715,7 @@ namespace Detox.ScriptEditor
       }
 
       /// <summary>Splits a line into words; "quoted text" is one word; "=" and "@" are words of their own.</summary>
-      private static List<string> Split(string line)
+      public static List<string> Split(string line)
       {
          var words = new List<string>();
          int i = 0;

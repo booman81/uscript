@@ -622,6 +622,51 @@ public sealed partial class uScript : EditorWindow
       get { return m_ScriptEditorCtrl; }
    }
 
+   // ----- for tools (the uscript_edit_graph MCP tool)
+
+   /// <summary>The open graph's file path with "/" separators, or empty.</summary>
+   public string OpenGraphPath
+   {
+      get { return (this.fullPath ?? string.Empty).Replace("\\", "/"); }
+   }
+
+   /// <summary>True when the open graph has changes that are not saved.</summary>
+   public bool OpenGraphIsDirty
+   {
+      get { return this.currentScriptDirty || (null != m_ScriptEditorCtrl && m_ScriptEditorCtrl.IsDirty); }
+   }
+
+   /// <summary>
+   /// Rebuilds the node and component lists (so nodes compiled since they were built are found), gives them to the
+   /// open graph and returns a script that carries them, for reading text nodes.
+   /// </summary>
+   public ScriptEditor RefreshNodeTypes()
+   {
+      this.ClearLogicTypes();
+      this.ClearEntityTypes();
+
+      ScriptEditor open = null != m_ScriptEditorCtrl ? m_ScriptEditorCtrl.ScriptEditor : null;
+      EntityDesc[] descs = this.PopulateEntityTypes(null != open ? open.Types : null);
+      LogicNode[] logic = this.PopulateLogicTypes();
+
+      if (null != open)
+      {
+         open.EntityDescs = descs;
+         open.LogicNodes = logic;
+      }
+
+      return new ScriptEditor(string.Empty, descs, logic);
+   }
+
+   /// <summary>Saves the open graph with generated code (Debug when that is the chosen save method). False when it failed.</summary>
+   public bool SaveOpenGraphForTools()
+   {
+      this.fullPath = this.OpenGraphPath;
+      this.currentScriptDirty = true;
+      if (null != m_ScriptEditorCtrl) m_ScriptEditorCtrl.IsDirty = true;
+      return this.RequestSave(false, Preferences.SaveMethod == Preferences.SaveMethodType.Debug, false, false);
+   }
+
    public bool IsAttachedToMaster
    {
       get
@@ -892,7 +937,7 @@ public sealed partial class uScript : EditorWindow
       //Debug.Log("last = " + lastOpened + ");
       if (!String.IsNullOrEmpty(lastOpened))
       {
-         this.fullPath = UnityEngine.Application.dataPath + lastOpened;
+         this.fullPath = (UnityEngine.Application.dataPath + lastOpened).Replace("\\", "/");
          //Debug.Log("fp loaded from settings" );
       }
 
@@ -1318,10 +1363,14 @@ public sealed partial class uScript : EditorWindow
          //when these are done we will then build any scripts which references these
          //see the m_DoRebuildScripts below
          AssetDatabase.StartAssetEditing();
+         try
          {
             RebuildScripts(Preferences.UserScripts, false);
          }
-         AssetDatabase.StopAssetEditing();
+         finally
+         {
+            AssetDatabase.StopAssetEditing();
+         }
          AssetDatabase.Refresh();
 
          this.rebuildWhenReady = false;
@@ -3053,8 +3102,20 @@ public sealed partial class uScript : EditorWindow
       var saved = false;
 
       AssetDatabase.StartAssetEditing();
-      saved = this.SaveGraph(rename, !quick, debug, textMode);
-      AssetDatabase.StopAssetEditing();
+      try
+      {
+         saved = this.SaveGraph(rename, !quick, debug, textMode);
+      }
+      catch (Exception e)
+      {
+         uScriptDebug.Log("uScript could not save the graph: " + e, uScriptDebug.Type.Error);
+         saved = false;
+      }
+      finally
+      {
+         // a failed save must not leave Unity stuck in asset editing (no imports, no compiles)
+         AssetDatabase.StopAssetEditing();
+      }
 
       if (saved)
       {
@@ -3190,8 +3251,14 @@ public sealed partial class uScript : EditorWindow
    private void FileMenuItem_Clean()
    {
       AssetDatabase.StartAssetEditing();
-      StubGeneratedCode(Preferences.UserScripts);
-      AssetDatabase.StopAssetEditing();
+      try
+      {
+         StubGeneratedCode(Preferences.UserScripts);
+      }
+      finally
+      {
+         AssetDatabase.StopAssetEditing();
+      }
       AssetDatabase.Refresh();
    }
 
@@ -3854,6 +3921,9 @@ public sealed partial class uScript : EditorWindow
 
    public bool OpenGraph(string fullPath, bool launching)
    {
+      // generated-code paths are cut at "/": a Windows path with "\" made saving fail
+      fullPath = (fullPath ?? string.Empty).Replace("\\", "/");
+
       if (File.Exists(fullPath) == false)
       {
          // don't spit out an error if we're just launching uscript
@@ -4074,6 +4144,8 @@ public sealed partial class uScript : EditorWindow
 
    private string GetGeneratedScriptPath(string binaryPath)
    {
+      binaryPath = binaryPath.Replace("\\", "/");
+
       String fileName = Path.GetFileNameWithoutExtension(binaryPath) + uScriptConfig.Files.GeneratedComponentExtension + ".cs";
 
       Directory.CreateDirectory(Preferences.GeneratedScripts);
@@ -4097,6 +4169,8 @@ public sealed partial class uScript : EditorWindow
 
    private string GetNestedScriptPath(string binaryPath)
    {
+      binaryPath = binaryPath.Replace("\\", "/");
+
       String fileName = Path.GetFileNameWithoutExtension(binaryPath) + uScriptConfig.Files.GeneratedCodeExtension + ".cs";
 
       Directory.CreateDirectory(Preferences.NestedScripts);
@@ -4800,7 +4874,17 @@ public sealed partial class uScript : EditorWindow
       }
 
       m_LogicTypes = OverrideNestedScriptTypes(logicNodes.ToArray());
-      return m_LogicTypes;
+      LogicNode[] built = m_LogicTypes;
+
+      // While Unity compiles, new node classes are not loaded yet. Do not keep that short list,
+      // or new nodes stay missing until the window is reopened.
+      if (EditorApplication.isCompiling || EditorApplication.isUpdating)
+      {
+         m_LogicTypes = null;
+         m_SzLogicTypes = null;
+      }
+
+      return built;
    }
 
    private RawScript[] GatherRawScripts()

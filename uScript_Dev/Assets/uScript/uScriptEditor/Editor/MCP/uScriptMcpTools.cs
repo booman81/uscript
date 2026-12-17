@@ -1,5 +1,6 @@
 // uScript tools for AI assistants, through the "MCP for Unity" package.
-// All tools only READ graph files. They never change graphs, generated code or anything else in the project.
+// All tools only READ graph files, except uscript_edit_graph, which edits one graph in the uScript window
+// (one Undo step) and saves it.
 
 using System;
 using System.Collections.Generic;
@@ -915,6 +916,146 @@ namespace uScriptMcp
       {
          if (from < 0 || to < 0) return false;
          return !IsData(view.Entities[from]) && !IsData(view.Entities[to]) && !(view.Entities[to] is CommentNode);
+      }
+   }
+
+   // ------------------------------------------------------------------------------------------------
+
+   [McpForUnityTool("uscript_edit_graph", Description =
+      "Edits one uScript graph and saves it (with generated code). This is the only uscript_ tool that changes anything. " +
+      "It opens the graph in the uScript window, applies the text as one Undo step, saves, and reports what it did. " +
+      "The text uses the uScript text format (as in Copy as Text): " +
+      "'node 1 uScriptAct_Delay \"Delay\" @ 0,0' with value lines under it ('   Duration = \"2\"'), " +
+      "'var 2 \"Name\" System.Int32 = \"0\" [exposed] @ x,y', 'event 3 uScript_GameObject \"GameObject Events\"', " +
+      "'comment 4 \"Title\" \"Body\"', 'link 1.AfterDelay -> 2.In'. " +
+      "Nodes already in the graph are written #number (the ids from uscript_read_graph): 'link 1.AfterDelay -> #144.In', " +
+      "'unlink #12.Out -> #40.In', 'set #144 Duration = \"5\"', 'move #144 @ 33100,36800', 'delete #144'. " +
+      "New nodes keep their '@ x,y' positions relative to each other; their top-left corner goes to 'at', or under the graph. " +
+      "Read the graph first. It refuses when the uScript window has unsaved changes (unless allow_unsaved), " +
+      "and does not save in Play mode. After a delete, node numbers can change: read the graph again.")]
+   public static class UScriptEditGraphTool
+   {
+      public class Parameters
+      {
+         [ToolParameter("Graph name or path, for example Zombie_Wardrobe.")]
+         public string graph { get; set; }
+
+         [ToolParameter("The edit, in the uScript text format (see the tool description). One item per line.")]
+         public string text { get; set; }
+
+         [ToolParameter("Where the new nodes' top-left corner goes, as \"x,y\" in graph coordinates. Default: under the lowest node.", Required = false)]
+         public string at { get; set; }
+
+         [ToolParameter("Save the graph and its generated code after the edit (default true).", Required = false)]
+         public bool? save { get; set; }
+
+         [ToolParameter("Edit even if the graph has unsaved changes in the uScript window; they are saved too (default false).", Required = false)]
+         public bool? allow_unsaved { get; set; }
+      }
+
+      public static object HandleCommand(JObject @params)
+      {
+         try
+         {
+            string graph = McpParams.Text(@params, "graph");
+            string text = @params == null || @params["text"] == null ? null : @params["text"].ToString();
+            bool save = McpParams.Bool(@params, "save", true);
+            bool allowUnsaved = McpParams.Bool(@params, "allow_unsaved", false);
+
+            if (string.IsNullOrEmpty(text) || text.Trim().Length == 0) return new ErrorResponse("Give the edit as text.");
+
+            string error;
+            string path = uScriptMcpGraphFiles.Resolve(graph, out error);
+            if (path == null) return new ErrorResponse(error);
+            string full = System.IO.Path.GetFullPath(path).Replace("\\", "/");
+
+            if (UnityEditor.EditorApplication.isCompiling || UnityEditor.EditorApplication.isUpdating)
+            {
+               return new ErrorResponse("Unity is compiling or importing. Try again when it is done.");
+            }
+
+            if (save && UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+               return new ErrorResponse("Unity is in Play mode, where the graph cannot be saved. Stop Play mode first (or pass save=false).");
+            }
+
+            Detox.Drawing.Point at = Detox.Drawing.Point.Empty;
+            string atText = McpParams.Text(@params, "at");
+            if (atText != null)
+            {
+               string[] xy = atText.Split(',');
+               int x, y;
+               if (xy.Length != 2 || !int.TryParse(xy[0].Trim(), out x) || !int.TryParse(xy[1].Trim(), out y))
+               {
+                  return new ErrorResponse("Write 'at' as x,y, for example 33100,36800.");
+               }
+
+               at = new Detox.Drawing.Point(x, y);
+            }
+
+            uScript editor = uScript.Instance;
+            if (editor == null) return new ErrorResponse("The uScript window could not be opened.");
+
+            bool sameGraph = string.Equals(editor.OpenGraphPath, full, StringComparison.OrdinalIgnoreCase);
+            if (editor.OpenGraphIsDirty && !allowUnsaved)
+            {
+               string open = System.IO.Path.GetFileNameWithoutExtension(editor.OpenGraphPath);
+               return new ErrorResponse("The uScript window has unsaved changes in " + (string.IsNullOrEmpty(open) ? "a new graph" : open) +
+                  ". Ask the user to save or discard them first" + (sameGraph ? ", or pass allow_unsaved=true to keep them and save them with this edit." : "."));
+            }
+
+            if (!sameGraph)
+            {
+               if (editor.OpenGraphIsDirty)
+               {
+                  return new ErrorResponse("Another graph with unsaved changes is open in the uScript window. Save it first.");
+               }
+
+               if (!editor.OpenGraph(full, false) || !string.Equals(editor.OpenGraphPath, full, StringComparison.OrdinalIgnoreCase))
+               {
+                  return new ErrorResponse("uScript could not open " + path + ".");
+               }
+            }
+
+            Detox.ScriptEditor.ScriptEditorCtrl ctrl = editor.ScriptEditorCtrl;
+            if (ctrl == null) return new ErrorResponse("The uScript window has no graph open.");
+
+            ScriptEditor types = editor.RefreshNodeTypes();
+            Detox.ScriptEditor.ScriptEditorCtrl.TextEditResult result = ctrl.ApplyTextEdit(text, types, at);
+
+            bool saved = false;
+            if (result.Changed && save)
+            {
+               saved = editor.SaveOpenGraphForTools();
+               if (!saved) result.Problems.Add("The edit was made but saving failed: see the Unity console. The graph is left open with the changes.");
+            }
+
+            var data = new
+            {
+               graph = uScriptMcpGraphFiles.GraphName(path),
+               changed = result.Changed,
+               saved,
+               done = result.Done,
+               problems = result.Problems,
+               new_numbers = result.NewNumbers,
+               note = result.NumbersShifted
+                  ? "Nodes were deleted, so other node numbers may have changed. Read the graph again before the next edit."
+                  : (saved ? "Saved. Unity compiles the generated code next." : null)
+            };
+
+            if (!result.Changed)
+            {
+               return new ErrorResponse("Nothing was changed. " + string.Join(" | ", result.Problems.ToArray()), data);
+            }
+
+            string message = result.Done.Count + " change(s)" + (result.Problems.Count > 0 ? ", " + result.Problems.Count + " problem(s)" : "") +
+                             (saved ? ", saved." : (save ? ", NOT saved." : ", not saved (save=false)."));
+            return new SuccessResponse(message, data);
+         }
+         catch (Exception e)
+         {
+            return new ErrorResponse("uscript_edit_graph failed: " + e.Message);
+         }
       }
    }
 }
