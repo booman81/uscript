@@ -88,8 +88,8 @@ namespace Detox.ScriptEditor
 
          if (null != chunk)
          {
-            Point corner = TopLeft(chunk);
-            Point target = atPoint != Point.Empty ? atPoint : FreeSpotUnder(before);
+            Point corner = TextEditTopLeft(chunk);
+            Point target = atPoint != Point.Empty ? atPoint : TextEditFreeSpot(before);
             int dx = target.X - corner.X, dy = target.Y - corner.Y;
             int added = 0;
 
@@ -121,7 +121,7 @@ namespace Detox.ScriptEditor
          {
             string problem;
             LinkNode link;
-            if (!MakeLink(pair.Value.Substring(4), before, ids, out link, out problem))
+            if (!TextEditMakeLink(pair.Value.Substring(4), before, ids, out link, out problem))
             {
                result.Problems.Add("Line " + pair.Key + ": " + problem);
                continue;
@@ -130,14 +130,14 @@ namespace Detox.ScriptEditor
             string reason;
             if (!m_ScriptEditor.VerifyLink(link, out reason))
             {
-               result.Problems.Add("Line " + pair.Key + ": link not made: " + reason + LinkHint(link, reason));
+               result.Problems.Add("Line " + pair.Key + ": link not made: " + reason + TextEditLinkHint(link, reason));
                continue;
             }
 
             m_ScriptEditor.AddNode(link);
             batch.Add(new Patch.EntityNode("", null, link.Copy(true)));
             changes++;
-            result.Done.Add("Line " + pair.Key + ": linked " + Describe(link, before, ids) + ".");
+            result.Done.Add("Line " + pair.Key + ": linked " + TextEditDescribe(link, before, ids) + ".");
          }
 
          // ----- set, move, delete, unlink
@@ -154,7 +154,7 @@ namespace Detox.ScriptEditor
                if (kind == "unlink")
                {
                   LinkNode wanted;
-                  if (!MakeLink(pair.Value.Substring(6), before, ids, out wanted, out problem))
+                  if (!TextEditMakeLink(pair.Value.Substring(6), before, ids, out wanted, out problem))
                   {
                      result.Problems.Add(label + problem);
                      continue;
@@ -173,19 +173,19 @@ namespace Detox.ScriptEditor
                      break;
                   }
 
-                  if (removed) result.Done.Add(label + "removed the link " + Describe(wanted, before, ids) + ".");
+                  if (removed) result.Done.Add(label + "removed the link " + TextEditDescribe(wanted, before, ids) + ".");
                   else result.Problems.Add(label + "there is no such link.");
                   continue;
                }
 
                EntityNode node;
-               if (words.Count < 2 || !Existing(words[1], before, out node, out problem))
+               if (words.Count < 2 || !TextEditExisting(words[1], before, out node, out problem))
                {
                   result.Problems.Add(label + (problem ?? "write the node as #number, for example: " + kind + " #144"));
                   continue;
                }
 
-               string name = "#" + words[1].TrimStart('#') + " (" + NodeLabel(node) + ")";
+               string name = "#" + words[1].TrimStart('#') + " (" + TextEditNodeLabel(node) + ")";
 
                if (kind == "delete")
                {
@@ -258,7 +258,7 @@ namespace Detox.ScriptEditor
       // ------------------------------------------------------------------------------------------- helpers
 
       /// <summary>A node already in the graph, by "#144" (or "144"), as it is now.</summary>
-      private bool Existing(string word, EntityNode[] before, out EntityNode node, out string problem)
+      private bool TextEditExisting(string word, EntityNode[] before, out EntityNode node, out string problem)
       {
          node = null;
          problem = null;
@@ -293,7 +293,7 @@ namespace Detox.ScriptEditor
       }
 
       /// <summary>Parses "A.Socket -> B.Socket" where A and B are text ids or #numbers.</summary>
-      private bool MakeLink(string body, EntityNode[] before, Dictionary<string, Guid> ids, out LinkNode link, out string problem)
+      private bool TextEditMakeLink(string body, EntityNode[] before, Dictionary<string, Guid> ids, out LinkNode link, out string problem)
       {
          link = new LinkNode();
          problem = null;
@@ -308,16 +308,16 @@ namespace Detox.ScriptEditor
          }
 
          EntityNode from, to;
-         if (!End(fromId, before, ids, out from, out problem) || !End(toId, before, ids, out to, out problem)) return false;
+         if (!TextEditEnd(fromId, before, ids, out from, out problem) || !TextEditEnd(toId, before, ids, out to, out problem)) return false;
 
          link = new LinkNode(from.Guid, uScriptTextGraph.Socket(from, fromSocket), to.Guid, uScriptTextGraph.Socket(to, toSocket));
          return true;
       }
 
-      private bool End(string id, EntityNode[] before, Dictionary<string, Guid> ids, out EntityNode node, out string problem)
+      private bool TextEditEnd(string id, EntityNode[] before, Dictionary<string, Guid> ids, out EntityNode node, out string problem)
       {
          problem = null;
-         if (id.StartsWith("#", StringComparison.Ordinal)) return Existing(id, before, out node, out problem);
+         if (id.StartsWith("#", StringComparison.Ordinal)) return TextEditExisting(id, before, out node, out problem);
 
          Guid guid;
          node = ids.TryGetValue(id, out guid) ? m_ScriptEditor.GetNode(guid) : null;
@@ -325,19 +325,19 @@ namespace Detox.ScriptEditor
          return null != node;
       }
 
-      private string Describe(LinkNode link, EntityNode[] before, Dictionary<string, Guid> ids)
+      private string TextEditDescribe(LinkNode link, EntityNode[] before, Dictionary<string, Guid> ids)
       {
-         return Name(link.Source.Guid, before, ids) + "." + link.Source.Anchor + " -> " + Name(link.Destination.Guid, before, ids) + "." + link.Destination.Anchor;
+         return TextEditNodeName(link.Source.Guid, before, ids) + "." + link.Source.Anchor + " -> " + TextEditNodeName(link.Destination.Guid, before, ids) + "." + link.Destination.Anchor;
       }
 
-      private static string Name(Guid guid, EntityNode[] before, Dictionary<string, Guid> ids)
+      private static string TextEditNodeName(Guid guid, EntityNode[] before, Dictionary<string, Guid> ids)
       {
          for (int i = 0; i < before.Length; i++) if (before[i].Guid == guid) return "#" + i;
          foreach (KeyValuePair<string, Guid> pair in ids) if (pair.Value == guid) return pair.Key;
          return "?";
       }
 
-      private static string NodeLabel(EntityNode node)
+      private static string TextEditNodeLabel(EntityNode node)
       {
          if (node is LogicNode) return ((LogicNode)node).FriendlyName;
          if (node is LocalNode) return "variable " + ((LocalNode)node).Name.Default;
@@ -346,13 +346,13 @@ namespace Detox.ScriptEditor
       }
 
       /// <summary>A hint for links uScript refuses because the value types differ.</summary>
-      private string LinkHint(LinkNode link, string reason)
+      private string TextEditLinkHint(LinkNode link, string reason)
       {
          if (string.IsNullOrEmpty(reason) || reason.IndexOf("type", StringComparison.OrdinalIgnoreCase) < 0) return "";
          return " (types differ: put a Convert Variable node between them, uScriptAct_ConvertVariable)";
       }
 
-      private static Point TopLeft(ScriptEditor chunk)
+      private static Point TextEditTopLeft(ScriptEditor chunk)
       {
          int left = int.MaxValue, top = int.MaxValue;
          foreach (EntityNode node in chunk.EntityNodes)
@@ -366,7 +366,7 @@ namespace Detox.ScriptEditor
       }
 
       /// <summary>Under the lowest node of the graph, lined up with its leftmost node.</summary>
-      private static Point FreeSpotUnder(EntityNode[] nodes)
+      private static Point TextEditFreeSpot(EntityNode[] nodes)
       {
          int left = int.MaxValue, bottom = int.MinValue;
          foreach (EntityNode node in nodes)
