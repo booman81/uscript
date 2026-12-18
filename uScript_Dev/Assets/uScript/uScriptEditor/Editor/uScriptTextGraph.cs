@@ -9,6 +9,7 @@
 //    node 863 uScriptAct_Delay "Delay" @ 120,40
 //       Duration = "0.1"
 //    var 94 "Dead" System.Boolean = "false" exposed @ 80,200
+//    var 95 "Names" System.String[] = "Top left|Top right" @ 80,300      (list items separated by |)
 //    listbox 872 System.String[] gives System.String key "Headshot" default "False" addkey @ 300,200
 //    property 878 UnityEngine.UI.Image fillAmount @ 500,40
 //    method 625 HeroNetwork "SendSignalToOthers" @ 600,40
@@ -407,6 +408,7 @@ namespace Detox.ScriptEditor
                }
 
                string value = Word(w, 4) == "=" ? (Word(w, 5) ?? "") : "";
+               value = ListValue(type, value);
                var local = new LocalNode(name, type, value);
                if (w.Contains("exposed"))
                {
@@ -546,14 +548,7 @@ namespace Detox.ScriptEditor
          {
             if (parameters[i].Name == name || parameters[i].FriendlyName == name)
             {
-               // list values are stored as "\u001f"-separated items; a plain value is one item
-               if (value != null && parameters[i].Type != null && parameters[i].Type.EndsWith("[]", StringComparison.Ordinal) &&
-                   value.IndexOf('\u001f') < 0)
-               {
-                  value = "\u001f" + value;
-               }
-
-               parameters[i].Default = value;
+               parameters[i].Default = ListValue(parameters[i].Type, value);
                node.Parameters = parameters;
                return true;
             }
@@ -568,6 +563,17 @@ namespace Detox.ScriptEditor
          }
 
          return false;
+      }
+
+      /// <summary>
+      /// List values are stored as "\u001f"-separated items. In the text a list may be written "a|b|c" (or a single item);
+      /// values that already hold the separator are kept as they are.
+      /// </summary>
+      public static string ListValue(string type, string value)
+      {
+         if (value == null || type == null || !type.EndsWith("[]", StringComparison.Ordinal)) return value;
+         if (value.IndexOf('\u001f') >= 0 || value.Length == 0) return value;
+         return "\u001f" + value.Replace('|', '\u001f');
       }
 
       private static readonly string[] Kinds = { "node", "var", "listbox", "property", "method", "event", "external", "owner", "comment", "link" };
