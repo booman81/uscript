@@ -546,6 +546,13 @@ namespace Detox.ScriptEditor
          {
             if (parameters[i].Name == name || parameters[i].FriendlyName == name)
             {
+               // list values are stored as "\u001f"-separated items; a plain value is one item
+               if (value != null && parameters[i].Type != null && parameters[i].Type.EndsWith("[]", StringComparison.Ordinal) &&
+                   value.IndexOf('\u001f') < 0)
+               {
+                  value = "\u001f" + value;
+               }
+
                parameters[i].Default = value;
                node.Parameters = parameters;
                return true;
