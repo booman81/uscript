@@ -144,32 +144,7 @@ namespace Detox.ScriptEditor
             result.Done.Add("Added " + added + " node(s) and " + linked + " link(s) between them, top-left at " + target.X + "," + target.Y + ".");
          }
 
-         // ----- links that use #numbers
-
-         foreach (KeyValuePair<int, string> pair in deferred)
-         {
-            string problem;
-            LinkNode link;
-            if (!TextEditMakeLink(pair.Value.Substring(4), before, ids, out link, out problem))
-            {
-               result.Problems.Add("Line " + pair.Key + ": " + problem);
-               continue;
-            }
-
-            string reason;
-            if (!m_ScriptEditor.VerifyLink(link, out reason))
-            {
-               result.Problems.Add("Line " + pair.Key + ": link not made: " + reason + TextEditLinkHint(link, reason));
-               continue;
-            }
-
-            m_ScriptEditor.AddNode(link);
-            batch.Add(new Patch.EntityNode("", null, link.Copy(true)));
-            changes++;
-            result.Done.Add("Line " + pair.Key + ": linked " + TextEditDescribe(link, before, ids) + ".");
-         }
-
-         // ----- set, move, delete, unlink
+         // ----- set, move, delete, unlink (before the new links, so a link can replace one removed here)
 
          foreach (KeyValuePair<int, string> pair in editLines)
          {
@@ -269,6 +244,31 @@ namespace Detox.ScriptEditor
             {
                result.Problems.Add(label + e.Message);
             }
+         }
+
+         // ----- links that use #numbers
+
+         foreach (KeyValuePair<int, string> pair in deferred)
+         {
+            string problem;
+            LinkNode link;
+            if (!TextEditMakeLink(pair.Value.Substring(4), before, ids, out link, out problem))
+            {
+               result.Problems.Add("Line " + pair.Key + ": " + problem);
+               continue;
+            }
+
+            string reason;
+            if (!m_ScriptEditor.VerifyLink(link, out reason))
+            {
+               result.Problems.Add("Line " + pair.Key + ": link not made: " + reason + TextEditLinkHint(link, reason));
+               continue;
+            }
+
+            m_ScriptEditor.AddNode(link);
+            batch.Add(new Patch.EntityNode("", null, link.Copy(true)));
+            changes++;
+            result.Done.Add("Line " + pair.Key + ": linked " + TextEditDescribe(link, before, ids) + ".");
          }
 
          if (changes > 0)
